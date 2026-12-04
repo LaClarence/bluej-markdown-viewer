@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>bjmdviewer</groupId>
+  <artifactId>bluej-markdown-viewer</artifactId>
+  <version>0.0.4</version>
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <commonmark.version>0.33.0</commonmark.version>
+  </properties>
+  <dependencies>
+    <!-- bluej.jar is not on Maven Central: it is copied from the local BlueJ installation
+         into the local Maven repository at each build (see maven-install-plugin below).
+         bluej.lib (the directory containing bluej.jar) comes from .mvn/maven.config,
+         which is not committed, or from -Dbluej.lib=... on the command line. -->
+    <dependency>
+      <groupId>org.bluej</groupId>
+      <artifactId>bluej</artifactId>
+      <version>6.0.1</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-web</artifactId>
+      <version>23.0.2</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Markdown parser and renderer (BSD-2-Clause), embedded in the jar by maven-shade-plugin. -->
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-gfm-tables</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-gfm-strikethrough</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-task-list-items</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-autolink</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-heading-anchor</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+  </dependencies>
+  <build>
+    <finalName>${project.artifactId}</finalName>
+    <plugins>
+      <!-- copies ${bluej.lib}/bluej.jar into the local repository as org.bluej:bluej at every build.
+           Maven resolves dependencies before this runs, so the very first time it must be run
+           alone with `mvn validate` (which resolves nothing). -->
+      <plugin>
+        <artifactId>maven-install-plugin</artifactId>
+        <version>3.1.4</version>
+        <executions>
+          <execution>
+            <id>install-bluej-jar</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>install-file</goal>
+            </goals>
+            <configuration>
+              <file>${bluej.lib}/bluej.jar</file>
+              <groupId>org.bluej</groupId>
+              <artifactId>bluej</artifactId>
+              <version>6.0.1</version>
+              <packaging>jar</packaging>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+        <configuration>
+          <release>21</release>
+        </configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.1</version>
+        <configuration>
+          <!-- always rebuild the jar, so that the shade plugin never re-shades its own output -->
+          <forceCreation>true</forceCreation>
+          <archive>
+            <manifest>
+              <mainClass>bjmdviewer.MarkdownViewerExtension</mainClass>
+              <!-- Implementation-Version = project version, read by MarkdownViewerExtension -->
+              <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+            </manifest>
+          </archive>
+        </configuration>
+      </plugin>
+      <!-- BlueJ loads an extension from a single jar: the commonmark classes are copied into it,
+           moved under bjmdviewer.shaded so they cannot clash with another extension's copy. -->
+      <plugin>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.2</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <relocations>
+                <relocation>
+                  <pattern>org.commonmark</pattern>
+                  <shadedPattern>bjmdviewer.shaded.commonmark</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>org.nibor.autolink</pattern>
+                  <shadedPattern>bjmdviewer.shaded.autolink</shadedPattern>
+                </relocation>
+              </relocations>
+              <!-- keep only the classes of the libraries; their licenses are in
+                   src/main/resources/META-INF/licenses -->
+              <filters>
+                <filter>
+                  <artifact>org.commonmark:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/**</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>org.nibor.autolink:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/**</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+  <profiles>
+    <!-- Installs the jar into BlueJ after every build, when bluej.extensions.dir is set
+         (in .mvn/maven.config, or -Dbluej.extensions.dir=... on the command line), for
+         example ~/Library/Preferences/org.bluej/extensions2. Restart BlueJ to load it.
+         Any other copy of the extension is removed first: BlueJ would load them all. -->
+    <profile>
+      <id>install-in-bluej</id>
+      <activation>
+        <property>
+          <name>bluej.extensions.dir</name>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <!-- declared after maven-shade-plugin, so it copies the jar with commonmark in it -->
+          <plugin>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <version>3.1.0</version>
+            <executions>
+              <execution>
+                <id>copy-to-bluej</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+                <configuration>
+                  <target>
+                    <!-- this jar under any name it had: versioned downloads, and the
+                         first builds' ApercuMarkdown.jar -->
+                    <delete verbose="true">
+                      <fileset dir="${bluej.extensions.dir}" erroronmissingdir="false"
+                               includes="${project.artifactId}*.jar"/>
+                    </delete>
+                    <copy file="${project.build.directory}/${project.build.finalName}.jar"
+                          todir="${bluej.extensions.dir}" overwrite="true"/>
+                  </target>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

@@ -1,0 +1,23 @@
+# Maven build output
+target/
+
+# Machine-specific Maven options (path to the local BlueJ installation)
+/.mvn/maven.config
+
+# Page produced by the converter example in README.md
+/README.html
+
+# macOS
+.DS_Store
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# VS Code
+.vscode/

@@ -1,0 +1,14 @@
+/*
+ * JavaFX CSS of the editor window (not the HTML preview: see style.css).
+ * The colours are explicit: BlueJ's style sheets would otherwise make the text pale.
+ * The font family is set in PreviewWindow, because JavaFX CSS takes a single
+ * family, without fallbacks for the other systems.
+ */
+
+.markdown-editor {
+  -fx-text-fill: #111418;
+  -fx-control-inner-background: #ffffff;
+  -fx-highlight-fill: #b4d5fe;
+  -fx-highlight-text-fill: #111418;
+  -fx-font-size: 13px;
+}

@@ -1,0 +1,8 @@
+# Unix line endings (LF) for every text file...
+* text=auto eol=lf
+
+# ...except Windows batch scripts, which cmd.exe expects with CRLF.
+*.cmd text eol=crlf
+
+# The Unix wrapper script must stay LF even when checked out on Windows.
+mvnw text eol=lf
